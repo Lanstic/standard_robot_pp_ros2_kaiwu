@@ -26,6 +26,15 @@
 
 using namespace std::chrono_literals;
 
+namespace
+{
+inline uint32_t nowMs()
+{
+  return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+}  // namespace
+
 namespace standard_robot_pp_ros2
 {
 
@@ -148,6 +157,10 @@ void StandardRobotPpRos2Node::getParams()
     RCLCPP_ERROR(get_logger(), "The baud_rate provided was invalid");
     throw ex;
   }
+
+  cmd_vel_timeout_ms_ = static_cast<uint32_t>(declare_parameter<int>("cmd_vel_timeout_ms", 300));
+  gimbal_cmd_timeout_ms_ = static_cast<uint32_t>(
+    declare_parameter<int>("gimbal_cmd_timeout_ms", 300));
 
   try {
     const auto fc_string = declare_parameter<std::string>("flow_control", "");
@@ -285,7 +298,7 @@ void StandardRobotPpRos2Node::receiveData()
 
       if (sof[0] != SOF_RECEIVE) {
         sof_count++;
-        RCLCPP_INFO(get_logger(), "Find sof, cnt=%d", sof_count);
+        RCLCPP_DEBUG(get_logger(), "Find sof, cnt=%d", sof_count);
         continue;
       }
 
@@ -686,6 +699,8 @@ void StandardRobotPpRos2Node::sendData()
 {
   RCLCPP_INFO(get_logger(), "Start sendData!");
 
+  send_robot_cmd_data_ = SendRobotCmdData{};
+
   send_robot_cmd_data_.frame_header.sof = SOF_SEND;
   send_robot_cmd_data_.frame_header.id = ID_ROBOT_CMD;
   send_robot_cmd_data_.frame_header.len = sizeof(SendRobotCmdData) - 6;
@@ -706,6 +721,41 @@ void StandardRobotPpRos2Node::sendData()
     }
 
     try {
+      const uint32_t now_ms = nowMs();
+      const uint32_t last_vel_ms = last_cmd_vel_ms_.load();
+      const bool vel_fresh =
+        (last_vel_ms != 0U) && ((now_ms - last_vel_ms) <= cmd_vel_timeout_ms_);
+      const uint32_t last_gimbal_ms = last_gimbal_cmd_ms_.load();
+      const bool gimbal_fresh =
+        (last_gimbal_ms != 0U) && ((now_ms - last_gimbal_ms) <= gimbal_cmd_timeout_ms_);
+      // The firmware gates chassis AND gimbal on this single timestamp,
+      // so it must be non-zero when either channel is actively commanded.
+      if (vel_fresh || gimbal_fresh) {
+        send_robot_cmd_data_.time_stamp = (now_ms == 0U) ? 1U : now_ms;
+      } else {
+        send_robot_cmd_data_.time_stamp = 0U;
+      }
+      if (!vel_fresh) {
+        send_robot_cmd_data_.data.speed_vector.vx = 0.0F;
+        send_robot_cmd_data_.data.speed_vector.vy = 0.0F;
+        send_robot_cmd_data_.data.speed_vector.wz = 0.0F;
+      }
+      if (!gimbal_fresh) {
+        send_robot_cmd_data_.data.gimbal.pitch = std::numeric_limits<float>::quiet_NaN();
+        send_robot_cmd_data_.data.gimbal.yaw = std::numeric_limits<float>::quiet_NaN();
+      }
+
+      static uint32_t dbg_cnt = 0U;
+      if ((dbg_cnt++ % 2000U) == 0U) {
+        RCLCPP_INFO(get_logger(), "TX ts=%u vx=%.2f vy=%.2f wz=%.2f gp=%.3f gy=%.3f",
+          send_robot_cmd_data_.time_stamp,
+          send_robot_cmd_data_.data.speed_vector.vx,
+          send_robot_cmd_data_.data.speed_vector.vy,
+          send_robot_cmd_data_.data.speed_vector.wz,
+          send_robot_cmd_data_.data.gimbal.pitch,
+          send_robot_cmd_data_.data.gimbal.yaw);
+      }
+
       // 整包数据校验
       // 添加数据段crc16校验
       crc16::append_CRC16_check_sum(
@@ -727,6 +777,7 @@ void StandardRobotPpRos2Node::cmdVelCallback(const geometry_msgs::msg::Twist::Sh
   send_robot_cmd_data_.data.speed_vector.vx = msg->linear.x;
   send_robot_cmd_data_.data.speed_vector.vy = msg->linear.y;
   send_robot_cmd_data_.data.speed_vector.wz = msg->angular.z;
+  last_cmd_vel_ms_.store(nowMs());
 }
 
 void StandardRobotPpRos2Node::cmdGimbalJointCallback(
@@ -745,6 +796,7 @@ void StandardRobotPpRos2Node::cmdGimbalJointCallback(
       send_robot_cmd_data_.data.gimbal.yaw = msg->position[i];
     }
   }
+  last_gimbal_cmd_ms_.store(nowMs());
 }
 
 void StandardRobotPpRos2Node::visionTargetCallback(

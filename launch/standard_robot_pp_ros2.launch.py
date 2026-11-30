@@ -22,6 +22,7 @@ from launch.actions import (
     IncludeLaunchDescription,
     SetEnvironmentVariable,
 )
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, PushRosNamespace, SetRemap
@@ -34,9 +35,12 @@ def generate_launch_description():
     pkg_standard_robot_pp_ros2_dir = get_package_share_directory(
         "standard_robot_pp_ros2"
     )
-    pkg_pb2025_robot_description_dir = get_package_share_directory(
-        "pb2025_robot_description"
-    )
+    try:
+        pkg_pb2025_robot_description_dir = get_package_share_directory(
+            "pb2025_robot_description"
+        )
+    except Exception:  # optional dependency (URDF / TF bringup)
+        pkg_pb2025_robot_description_dir = ""
 
     # Create the launch configuration variables
     namespace = LaunchConfiguration("namespace")
@@ -45,6 +49,8 @@ def generate_launch_description():
     use_rviz = LaunchConfiguration("use_rviz")
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
+    use_robot_description = LaunchConfiguration("use_robot_description")
+    use_gimbal_manager = LaunchConfiguration("use_gimbal_manager")
 
     # Create our own temporary YAML files that include substitutions
     configured_params = ParameterFile(
@@ -99,6 +105,18 @@ def generate_launch_description():
         "log_level", default_value="info", description="log level"
     )
 
+    declare_use_robot_description_cmd = DeclareLaunchArgument(
+        "use_robot_description",
+        default_value="False",
+        description="Start robot_state_publisher from pb2025_robot_description",
+    )
+
+    declare_use_gimbal_manager_cmd = DeclareLaunchArgument(
+        "use_gimbal_manager",
+        default_value="True",
+        description="Start gimbal_manager (publishes cmd_gimbal_joint every 10 ms)",
+    )
+
     # Specify the actions
     bringup_cmd_group = GroupAction(
         [
@@ -120,6 +138,7 @@ def generate_launch_description():
                     "use_respawn": use_respawn,
                     "log_level": log_level,
                 }.items(),
+                condition=IfCondition(use_robot_description),
             ),
             Node(
                 package="standard_robot_pp_ros2",
@@ -139,6 +158,7 @@ def generate_launch_description():
                 respawn=use_respawn,
                 respawn_delay=2.0,
                 arguments=["--ros-args", "--log-level", log_level],
+                condition=IfCondition(use_gimbal_manager),
             ),
         ]
     )
@@ -156,6 +176,8 @@ def generate_launch_description():
     ld.add_action(declare_use_rviz_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_use_robot_description_cmd)
+    ld.add_action(declare_use_gimbal_manager_cmd)
 
     # Add the actions to launch all of nodes
     ld.add_action(bringup_cmd_group)

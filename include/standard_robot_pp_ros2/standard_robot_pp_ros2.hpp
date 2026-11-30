@@ -15,6 +15,8 @@
 #ifndef STANDARD_ROBOT_PP_ROS2__STANDARD_ROBOT_PP_ROS2_HPP_
 #define STANDARD_ROBOT_PP_ROS2__STANDARD_ROBOT_PP_ROS2_HPP_
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -87,6 +89,10 @@ private:
     debug_pub_map_;
 
   SendRobotCmdData send_robot_cmd_data_;
+  std::atomic<uint32_t> last_cmd_vel_ms_{0};
+  std::atomic<uint32_t> last_gimbal_cmd_ms_{0};
+  uint32_t cmd_vel_timeout_ms_{300};
+  uint32_t gimbal_cmd_timeout_ms_{300};
 
   void getParams();
   void createPublisher();
