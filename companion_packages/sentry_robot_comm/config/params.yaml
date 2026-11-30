@@ -1,0 +1,12 @@
+sentry_serial_bridge:
+  ros__parameters:
+    port: /dev/ttyACM0
+    baud_rate: 115200
+    cmd_rate_hz: 20.0
+    # Firmware drops chassis control after 200 ms without a fresh timestamp.
+    cmd_vel_timeout_ms: 300
+    # Only enable when the upper computer really owns the gimbal; otherwise the
+    # gimbal stays on RC control and the bridge sends NaN gimbal angles.
+    use_gimbal: false
+    gimbal_timeout_ms: 300
+    status_log_period_s: 5.0
