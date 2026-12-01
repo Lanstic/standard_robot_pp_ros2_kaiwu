@@ -5,7 +5,7 @@
 | 包 | 作用 |
 |---|---|
 | `sentry_robot_interfaces` | 遥测消息：`RobotImu` / `RobotStateInfo` / `RobotMotion` / `GimbalJointState`（对应 0x02/0x03/0x08/0x0C） |
-| `sentry_robot_comm` | 备用 Python 桥：直接收发 0x5A 帧（自带 CRC 表与解析器），不依赖本驱动，可单独跑 |
+| `sentry_robot_comm` | 备用 Python 桥（直接收发 0x5A 帧）+ `imu_frame_rotator`（把 Livox IMU 旋到 base 系，供 point_lio 使用） |
 | `sentry_keyboard_teleop` | 键盘遥控 `keyboard_teleop`（WASD + QE，按住生效）与云台单轴 jog `gimbal_jog` |
 
 ## 构建与运行

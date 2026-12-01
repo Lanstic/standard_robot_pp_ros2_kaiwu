@@ -24,6 +24,7 @@ setup(
     entry_points={
         "console_scripts": [
             "serial_bridge = sentry_robot_comm.serial_bridge:main",
+            "imu_frame_rotator = sentry_robot_comm.imu_frame_rotator:main",
         ],
     },
 )
