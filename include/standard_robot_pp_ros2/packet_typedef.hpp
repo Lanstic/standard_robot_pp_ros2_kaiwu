@@ -400,7 +400,7 @@ struct SendRobotCmdData
 
     struct
     {
-      bool tracking;
+      uint8_t tracking;
     } __attribute__((packed)) tracking;
   } __attribute__((packed)) data;
 

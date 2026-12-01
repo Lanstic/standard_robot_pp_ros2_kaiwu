@@ -131,6 +131,12 @@ void StandardRobotPpRos2Node::createSubscription()
   cmd_tracking_sub_ = this->create_subscription<auto_aim_interfaces::msg::Target>(
     "tracker/target", 10,
     std::bind(&StandardRobotPpRos2Node::visionTargetCallback, this, std::placeholders::_1));
+
+  cmd_mode_request_sub_ = this->create_subscription<example_interfaces::msg::UInt8>(
+    "cmd_mode_request", 10,
+    [this](const example_interfaces::msg::UInt8::SharedPtr msg) {
+      mode_request_.store(msg->data);
+    });
 }
 
 void StandardRobotPpRos2Node::getParams()
@@ -744,6 +750,9 @@ void StandardRobotPpRos2Node::sendData()
         send_robot_cmd_data_.data.gimbal.pitch = std::numeric_limits<float>::quiet_NaN();
         send_robot_cmd_data_.data.gimbal.yaw = std::numeric_limits<float>::quiet_NaN();
       }
+
+      // 0x01 tracking 字节：0=无请求，2=底盘自转（固件在 JETSON 模式里注入小陀螺）
+      send_robot_cmd_data_.data.tracking.tracking = mode_request_.load();
 
       static uint32_t dbg_cnt = 0U;
       if ((dbg_cnt++ % 2000U) == 0U) {

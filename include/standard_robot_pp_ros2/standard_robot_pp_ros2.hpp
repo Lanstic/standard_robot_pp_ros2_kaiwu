@@ -83,6 +83,7 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr cmd_gimbal_joint_sub_;
   rclcpp::Subscription<example_interfaces::msg::UInt8>::SharedPtr cmd_shoot_sub_;
   rclcpp::Subscription<auto_aim_interfaces::msg::Target>::SharedPtr cmd_tracking_sub_;
+  rclcpp::Subscription<example_interfaces::msg::UInt8>::SharedPtr cmd_mode_request_sub_;
 
   RobotModels robot_models_;
   std::unordered_map<std::string, rclcpp::Publisher<example_interfaces::msg::Float64>::SharedPtr>
@@ -93,6 +94,7 @@ private:
   std::atomic<uint32_t> last_gimbal_cmd_ms_{0};
   uint32_t cmd_vel_timeout_ms_{300};
   uint32_t gimbal_cmd_timeout_ms_{300};
+  std::atomic<uint8_t> mode_request_{0};
 
   void getParams();
   void createPublisher();
