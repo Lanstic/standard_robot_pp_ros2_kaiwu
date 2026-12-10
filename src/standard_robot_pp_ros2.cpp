@@ -136,6 +136,7 @@ void StandardRobotPpRos2Node::createSubscription()
     "cmd_mode_request", 10,
     [this](const example_interfaces::msg::UInt8::SharedPtr msg) {
       mode_request_.store(msg->data);
+      RCLCPP_INFO(get_logger(), "mode_request set to %u", static_cast<unsigned>(msg->data));
     });
 }
 
@@ -473,12 +474,16 @@ void StandardRobotPpRos2Node::publishImuData(ReceiveImuData & imu_data)
     "gimbal_yaw_joint",
     "gimbal_pitch_odom_joint",
     "gimbal_yaw_odom_joint",
+    "gimbal_pitch_set_joint",
+    "gimbal_yaw_set_joint",
   };
   joint_msg.position = {
     imu_data.data.pitch,
     imu_data.data.yaw,
     last_gimbal_pitch_odom_joint_,
     last_gimbal_yaw_odom_joint_,
+    last_gimbal_pitch_set_joint_,
+    last_gimbal_yaw_set_joint_,
   };
   joint_state_pub_->publish(joint_msg);
 }
@@ -684,6 +689,8 @@ void StandardRobotPpRos2Node::publishJointState(ReceiveJointState & packet)
 {
   last_gimbal_pitch_odom_joint_ = packet.data.pitch;
   last_gimbal_yaw_odom_joint_ = packet.data.yaw;
+  last_gimbal_pitch_set_joint_ = packet.data.pitch_set;
+  last_gimbal_yaw_set_joint_ = packet.data.yaw_set;
 }
 
 void StandardRobotPpRos2Node::publishBuff(ReceiveBuff & buff)

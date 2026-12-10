@@ -138,6 +138,7 @@ private:
 
   float last_hp_;
   float last_gimbal_pitch_odom_joint_, last_gimbal_yaw_odom_joint_;
+  float last_gimbal_pitch_set_joint_{0.0f}, last_gimbal_yaw_set_joint_{0.0f};
 };
 }  // namespace standard_robot_pp_ros2
 

@@ -336,6 +336,8 @@ struct ReceiveJointState
   {
     float pitch;
     float yaw;
+      float pitch_set;
+    float yaw_set;
   } __attribute__((packed)) data;
 
   uint16_t crc;
